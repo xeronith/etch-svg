@@ -1,0 +1,84 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+
+jobs:
+  release:
+    name: Publish release
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          registry-url: https://registry.npmjs.org
+
+      - run: npm ci
+
+      - run: npm test
+
+      - name: Check version matches tag
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package version v$VERSION." >&2
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Pack tarball
+        run: npm pack --ignore-scripts
+
+      - name: Publish to GitHub Packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          STAGE="$RUNNER_TEMP/github-package"
+          mkdir -p "$STAGE"
+          tar -xzf "etch-svg-$VERSION.tgz" -C "$STAGE"
+          cd "$STAGE/package"
+          # GitHub Packages requires a package name scoped to the repository owner.
+          npm pkg set name="@xeronith/etch-svg"
+          printf '//npm.pkg.github.com/:_authToken=%s\n' "$NODE_AUTH_TOKEN" > "$STAGE/.npmrc"
+          npm publish --ignore-scripts \
+            --userconfig "$STAGE/.npmrc" \
+            --registry https://npm.pkg.github.com
+
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::notice title=npm publish skipped::NPM_TOKEN is not configured."
+            exit 0
+          fi
+          npm publish "etch-svg-$VERSION.tgz" \
+            --ignore-scripts \
+            --access public \
+            --provenance
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "etch-svg-$VERSION.tgz" \
+            --title "etch-svg v$VERSION" \
+            --generate-notes \
+            --verify-tag

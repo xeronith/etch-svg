@@ -50,6 +50,23 @@ npm install github:xeronith/etch-svg
 The library supports Node 18+ and all current browsers. TypeScript declarations
 are bundled.
 
+### GitHub Packages
+
+Each tagged release is also mirrored to GitHub Packages as
+`@xeronith/etch-svg`. GitHub Packages requires authentication; add this to your
+user `.npmrc` and export a classic personal access token with `read:packages`:
+
+```ini
+@xeronith:registry=https://npm.pkg.github.com
+//npm.pkg.github.com/:_authToken=${GITHUB_PACKAGES_TOKEN}
+```
+
+```bash
+npm install @xeronith/etch-svg
+```
+
+The npm package keeps the unscoped `etch-svg` name.
+
 ## Quick start
 
 ```ts
@@ -418,6 +435,25 @@ npm run build      # dist/esm, dist/cjs and dist/types
 The test suite covers serialisation, escaping, number precision, every
 primitive, transforms, defs sharing, gradients, clipping, text layout, themes,
 helpers and `PathBuilder`.
+
+## Releasing
+
+Releases are tag-driven. The `Release` workflow runs the tests, packs the
+tarball, mirrors the package to GitHub Packages, publishes to npm when
+`NPM_TOKEN` is configured, and creates a GitHub Release with the tarball
+attached.
+
+```bash
+npm version patch -m "chore(release): v%s"
+git push --follow-tags
+```
+
+Use `minor` or `major` instead of `patch` as needed. The tag must match the
+version in `package.json` (for example, `v0.1.1`).
+
+To enable npm publishing, add a granular npm access token with publish rights
+for `etch-svg` as the `NPM_TOKEN` repository secret. Without it, the GitHub
+Release and GitHub Packages mirror are still created.
 
 ## Notes and limitations
 
