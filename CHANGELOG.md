@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `Animation` timeline with deterministic frame sampling, easing functions and
+  `lerp()`.
+- Dependency-free GIF89a encoder with shared palette quantisation, looping,
+  binary transparency and configurable matte/flattening.
+- Browser GIF export through `Animation.toGIF()`/`saveGIF()`, plus an injectable
+  rasterizer for Node.
+
 ## [0.1.1] - 2026-11-29
 
 ### Fixed

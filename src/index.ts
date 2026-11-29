@@ -1,5 +1,17 @@
 export { Canvas, type Draw } from "./canvas.js";
 export {
+  Animation,
+  easings,
+  lerp,
+  rasterizeSvg,
+  type AnimationDraw,
+  type AnimationFrame,
+  type AnimationFrameInfo,
+  type AnimationGifOptions,
+  type AnimationOptions,
+  type Easing,
+} from "./animation.js";
+export {
   el,
   raw,
   serialize,
@@ -9,6 +21,13 @@ export {
   type SerializeOptions,
   type SvgNode,
 } from "./element.js";
+export {
+  encodeGIF,
+  type GifFrame,
+  type GifOptions,
+  type RasterFrame,
+  type SvgRasterizer,
+} from "./gif.js";
 export { measureText, wrapText, type MeasureOptions } from "./measure.js";
 export { PathBuilder } from "./path.js";
 export { darkTheme, lightTheme, resolveTheme, themes } from "./theme.js";

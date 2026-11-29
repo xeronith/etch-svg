@@ -5,7 +5,7 @@
 declare module "node:fs/promises" {
   export function writeFile(
     path: string,
-    data: string,
+    data: string | Uint8Array,
     encoding?: string,
   ): Promise<void>;
   export function mkdir(

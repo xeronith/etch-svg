@@ -44,6 +44,9 @@ Five more expressive pieces, each built from the same small API:
   fragments that can be appended to other canvases.
 - **Made for UI work.** A warm neutral theme, light/dark palettes, text wrapping
   and measurement, plus `pill()` and `chevron()` helpers.
+- **Animate and export.** Sample deterministic frames from a timeline, ease
+  values, and encode an animated GIF — built in for browsers, with an injectable
+  rasterizer for Node.
 - **Small surface area.** A `Canvas` class, a `PathBuilder`, a few utilities and
   plain objects for styles. No JSX, no virtual DOM, no browser required.
 
@@ -306,6 +309,73 @@ canvas.chevron({ x: 300, y: 232, direction: "right", size: 4 });
 `pill()` returns its computed width so rows can be laid out without knowing
 label widths in advance.
 
+### Animation and GIF
+
+`Animation` samples a draw callback over a fixed timeline. Each frame gets a
+fresh `Canvas`, plus its index, time and normalized progress:
+
+```ts
+import { Animation, easings } from "etch-svg";
+
+const animation = new Animation({
+  width: 480,
+  height: 270,
+  duration: 1600,
+  fps: 24,
+  background: "#FAFAF7",
+});
+
+animation.draw((canvas, { progress }) => {
+  const eased = easings.easeInOutCubic(progress);
+  canvas.circle(40 + eased * 400, 135, 24, { fill: "#141414" });
+});
+
+const gif = await animation.toGIF();
+await animation.saveGIF("orbit.gif"); // browser or Node with a rasterizer
+```
+
+Frames are sampled at `index / frameCount`, so the last frame is just before the
+end of the cycle. `fps` defaults to `30`, and `loop` follows GIF semantics:
+`0` loops forever, `1` plays once, and `N` plays `N` times. `easings` includes
+`linear`, quad, cubic and sine curves; `lerp()` interpolates numbers.
+
+In a browser, `toGIF()` uses the DOM and a 2D canvas automatically. Node has no
+built-in SVG rasterizer, so pass one. For example, with
+[`sharp`](https://sharp.pixelplumbing.com/) installed:
+
+```ts
+import sharp from "sharp";
+
+await animation.saveGIF("orbit.gif", {
+  rasterize: async (svg, { width, height }) => {
+    const { data, info } = await sharp(Buffer.from(svg))
+      .resize(width, height)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    return { data, width: info.width, height: info.height };
+  },
+});
+```
+
+The GIF encoder is also available directly if you already have RGBA pixels:
+
+```ts
+import { encodeGIF } from "etch-svg";
+
+const gif = encodeGIF([{ data: rgbaBytes, delay: 80 }], {
+  width: 320,
+  height: 180,
+  loop: 0,
+});
+```
+
+GIFs use one shared 256-colour palette, so smooth gradients can band. Alpha is
+binary: set `transparent: true` (and optionally `alphaThreshold`) to reserve an
+index for transparent pixels, or set `matte` to flatten alpha against a colour.
+GIF delays are stored in hundredths of a second, so very high frame rates are
+quantized.
+
 ## API reference
 
 ### `new Canvas(options)`
@@ -369,6 +439,42 @@ a percentage string.
 | `toBlob()`            | `Blob`   | SVG MIME type; browsers and Node 18+.                  |
 | `save(path)`          | `Promise<void>` | Node only; creates parent directories.          |
 
+### Animation
+
+`new Animation(options)` accepts the same drawing, theme and precision options
+as `Canvas`, minus `responsive`, plus:
+
+| Option     | Type     | Default | Description                                      |
+| ---------- | -------- | ------- | ------------------------------------------------ |
+| `duration` | `number` | required | Timeline length in milliseconds.                |
+| `fps`      | `number` | `30`    | Frames sampled per second.                      |
+| `loop`     | `number` | `0`     | `0` forever, `1` once, `N` plays `N` times.     |
+
+| Member                       | Description                                                        |
+| ---------------------------- | ------------------------------------------------------------------ |
+| `draw(callback)`             | Register `(canvas, frameInfo) => void`; returns the animation.     |
+| `frameCount`                 | Computed number of frames.                                         |
+| `frames()`                   | Render and return `AnimationFrame[]` immediately.                  |
+| `toGIF(options?)`            | Rasterize frames and return GIF bytes.                             |
+| `saveGIF(path, options?)`    | Render and write a GIF; creates parent directories.                |
+
+`AnimationFrame` contains `canvas`, `index`, `time`, `progress`, `frameCount` and
+`duration`. `toGIF`/`saveGIF` accept `rasterize`, `onProgress`, `signal`,
+`transparent`, `matte` and `alphaThreshold`.
+
+### GIF encoding
+
+| Export                                | Description                                                       |
+| ------------------------------------- | ----------------------------------------------------------------- |
+| `encodeGIF(frames, options)`          | Encode RGBA frames as a GIF89a; returns `Uint8Array`.             |
+| `rasterizeSvg(svg, { width, height })`| Browser DOM/Canvas rasterizer; throws outside a browser.          |
+| `easings`                             | Named easing functions (`linear`, quad, cubic, sine).             |
+| `lerp(from, to, progress)`            | Linear interpolation helper.                                      |
+
+`encodeGIF` options are `width`, `height`, `loop`, `delay`, `transparent`,
+`matte` and `alphaThreshold`. Each frame is `{ data, delay? }`, where `data` is
+row-major RGBA bytes.
+
 ### Style properties
 
 `fill`, `fillOpacity`, `stroke`, `strokeWidth`, `strokeOpacity`,
@@ -396,8 +502,10 @@ The package also exports the types `CanvasOptions`, `Style`, `TextStyle`,
 `Theme`, `GroupOptions`, `GradientStop`, `LinearGradientOptions`,
 `RadialGradientOptions`, `ImageOptions`, `PillOptions`, `ChevronOptions`,
 `Point`, `SvgOptions`, `Element`, `SvgNode`, `AttrValue`, `RawSvg`,
-`SerializeOptions`, `MeasureOptions`, `Anchor`, `TextAlign`, `ThemeName` and
-`Draw`.
+`SerializeOptions`, `MeasureOptions`, `Anchor`, `TextAlign`, `ThemeName`,
+`Draw`, `AnimationOptions`, `AnimationDraw`, `AnimationFrame`,
+`AnimationFrameInfo`, `AnimationGifOptions`, `Easing`, `GifFrame`, `GifOptions`,
+`RasterFrame` and `SvgRasterizer`.
 
 ## PathBuilder
 
@@ -492,11 +600,19 @@ Release and GitHub Packages mirror are still created.
 - **Ids are caller-managed when customised.** Generated ids are unique per
   canvas; if you pass your own gradient or clip ids, avoid collisions.
 - **`raw()` is unescaped.** Only pass trusted markup.
-- **`save()` is Node-only.** Use `toBlob()` or `toDataURL()` in the browser.
+- **`save()` and `saveGIF()` are Node-only.** Use `toBlob()`/`toDataURL()` in
+  the browser, and `toGIF()` for animation bytes.
 - **`append()` keeps absolute coordinates.** Appended fragments are not
   repositioned or scaled.
-- **SVG only.** etch-svg does not rasterise; use the browser or a dedicated
-  converter if you need PNG output.
+- **GIFs are paletted.** `encodeGIF()` builds one shared 256-colour palette per
+  file, and transparency is binary; smooth alpha and very fine gradients will
+  band.
+- **Node GIF export needs a rasterizer.** The browser path is built in; Node
+  callers pass `rasterize` (for example, backed by `sharp` or `resvg`).
+- **Animation is frame-based.** `Animation` samples a draw callback; it does not
+  produce live SVG/CSS animation or real-time playback.
+- **SVG and GIF only.** etch-svg does not rasterise to PNG; use the browser or a
+  dedicated converter if you need other formats.
 
 ## License
 
