@@ -1,0 +1,65 @@
+{
+  "name": "etch-svg",
+  "version": "0.1.0",
+  "description": "A tiny, dependency-free SVG drawing library with a design-system-friendly API.",
+  "keywords": [
+    "svg",
+    "graphics",
+    "drawing",
+    "vector",
+    "canvas",
+    "diagram",
+    "typescript"
+  ],
+  "license": "MIT",
+  "author": "Xeronith",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xeronith/etch-svg.git"
+  },
+  "homepage": "https://github.com/xeronith/etch-svg#readme",
+  "bugs": {
+    "url": "https://github.com/xeronith/etch-svg/issues"
+  },
+  "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/types/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "docs",
+    "examples",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "prepare": "node scripts/build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/",
+    "example": "npm run build && node examples/dashboard.ts",
+    "examples": "npm run build && node examples/dashboard.ts && node examples/shapes.ts",
+    "prepublishOnly": "npm test"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
