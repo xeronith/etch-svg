@@ -54,7 +54,7 @@
     "build": "node scripts/build.mjs",
     "prepare": "node scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test test/",
+    "test": "npm run build && node --test test/canvas.test.mjs",
     "example": "npm run build && node examples/dashboard.ts",
     "examples": "npm run build && node examples/dashboard.ts && node examples/shapes.ts",
     "prepublishOnly": "npm test"
