@@ -62,6 +62,7 @@ user `.npmrc` and export a classic personal access token with `read:packages`:
 ```
 
 ```bash
+export GITHUB_PACKAGES_TOKEN=ghp_your_classic_token
 npm install @xeronith/etch-svg
 ```
 
