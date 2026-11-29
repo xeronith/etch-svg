@@ -17,11 +17,11 @@ console.log(canvas.toSVG());
 ## Preview
 
 Both images below are drawn entirely with etch-svg. The source for each lives
-in [`examples/`](examples).
+in [`examples/`](https://github.com/xeronith/etch-svg/tree/main/examples).
 
-![Analytics dashboard drawn with etch-svg](docs/dashboard.svg)
+![Analytics dashboard drawn with etch-svg](https://raw.githubusercontent.com/xeronith/etch-svg/main/docs/dashboard.svg)
 
-![Primitives and composition board drawn with etch-svg](docs/shapes.svg)
+![Primitives and composition board drawn with etch-svg](https://raw.githubusercontent.com/xeronith/etch-svg/main/docs/shapes.svg)
 
 ## Features
 
@@ -411,9 +411,9 @@ largeArc, sweep, x, y)` and `close`. Read the result with `.d` or
 
 The repository includes two complete examples:
 
-- [`examples/dashboard.ts`](examples/dashboard.ts) — a generic analytics
+- [`examples/dashboard.ts`](https://github.com/xeronith/etch-svg/blob/main/examples/dashboard.ts) — a generic analytics
   dashboard with summary cards, a chart and a data table.
-- [`examples/shapes.ts`](examples/shapes.ts) — a board of primitives, paths,
+- [`examples/shapes.ts`](https://github.com/xeronith/etch-svg/blob/main/examples/shapes.ts) — a board of primitives, paths,
   gradients, clipping and text wrapping.
 
 ```bash
@@ -477,4 +477,4 @@ Release and GitHub Packages mirror are still created.
 
 ## License
 
-[MIT](LICENSE) © 2026 Xeronith
+[MIT](https://github.com/xeronith/etch-svg/blob/main/LICENSE) © 2026 Xeronith
