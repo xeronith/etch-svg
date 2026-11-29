@@ -57,6 +57,7 @@
     "test": "npm run build && node --test test/canvas.test.mjs",
     "example": "npm run build && node examples/dashboard.ts",
     "examples": "npm run build && node examples/dashboard.ts && node examples/shapes.ts",
+    "examples:art": "npm run build && node examples/aurora.ts && node examples/nocturne.ts && node examples/prism.ts && node examples/astrarium.ts && node examples/solstice.ts",
     "prepublishOnly": "npm test"
   },
   "devDependencies": {

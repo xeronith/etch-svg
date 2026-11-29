@@ -16,12 +16,24 @@ console.log(canvas.toSVG());
 
 ## Preview
 
-Both images below are drawn entirely with etch-svg. The source for each lives
+The images below are drawn entirely with etch-svg. The source for each lives
 in [`examples/`](https://github.com/xeronith/etch-svg/tree/main/examples).
 
-![Analytics dashboard drawn with etch-svg](https://raw.githubusercontent.com/xeronith/etch-svg/main/docs/dashboard.svg)
+![Analytics dashboard drawn with etch-svg](https://raw.githubusercontent.com/xeronith/etch-svg/refs/heads/main/docs/dashboard.svg)
 
-![Primitives and composition board drawn with etch-svg](https://raw.githubusercontent.com/xeronith/etch-svg/main/docs/shapes.svg)
+![Primitives and composition board drawn with etch-svg](https://raw.githubusercontent.com/xeronith/etch-svg/refs/heads/main/docs/shapes.svg)
+
+### Art studies
+
+Five more expressive pieces, each built from the same small API:
+
+| Aurora | Prism | Astrarium |
+| :---: | :---: | :---: |
+| [![Aurora — a neon product hero](https://raw.githubusercontent.com/xeronith/etch-svg/refs/heads/main/docs/aurora.svg)](https://github.com/xeronith/etch-svg/blob/main/examples/aurora.ts) | [![Prism — an optical study](https://raw.githubusercontent.com/xeronith/etch-svg/refs/heads/main/docs/prism.svg)](https://github.com/xeronith/etch-svg/blob/main/examples/prism.ts) | [![Astrarium — an engraved celestial instrument](https://raw.githubusercontent.com/xeronith/etch-svg/refs/heads/main/docs/astrarium.svg)](https://github.com/xeronith/etch-svg/blob/main/examples/astrarium.ts) |
+
+| Nocturne | Solstice |
+| :---: | :---: |
+| [![Nocturne — a moonlit alpine poster](https://raw.githubusercontent.com/xeronith/etch-svg/refs/heads/main/docs/nocturne.svg)](https://github.com/xeronith/etch-svg/blob/main/examples/nocturne.ts) | [![Solstice — a cathedral interior](https://raw.githubusercontent.com/xeronith/etch-svg/refs/heads/main/docs/solstice.svg)](https://github.com/xeronith/etch-svg/blob/main/examples/solstice.ts) |
 
 ## Features
 
@@ -409,16 +421,27 @@ largeArc, sweep, x, y)` and `close`. Read the result with `.d` or
 
 ## Examples
 
-The repository includes two complete examples:
+The repository includes seven complete examples:
 
 - [`examples/dashboard.ts`](https://github.com/xeronith/etch-svg/blob/main/examples/dashboard.ts) — a generic analytics
   dashboard with summary cards, a chart and a data table.
 - [`examples/shapes.ts`](https://github.com/xeronith/etch-svg/blob/main/examples/shapes.ts) — a board of primitives, paths,
   gradients, clipping and text wrapping.
+- [`examples/aurora.ts`](https://github.com/xeronith/etch-svg/blob/main/examples/aurora.ts) — a neon product hero with
+  layered gradients, orbital geometry and telemetry cards.
+- [`examples/nocturne.ts`](https://github.com/xeronith/etch-svg/blob/main/examples/nocturne.ts) — a moonlit alpine poster
+  with constellations and a mirrored lake.
+- [`examples/prism.ts`](https://github.com/xeronith/etch-svg/blob/main/examples/prism.ts) — an optical study of white
+  light dispersing through glass.
+- [`examples/astrarium.ts`](https://github.com/xeronith/etch-svg/blob/main/examples/astrarium.ts) — an engraved celestial
+  instrument with zodiac rings and orbiting planets.
+- [`examples/solstice.ts`](https://github.com/xeronith/etch-svg/blob/main/examples/solstice.ts) — a cathedral interior
+  with a rose window and a reflecting pool.
 
 ```bash
-npm run example    # rebuilds and writes docs/dashboard.svg
-npm run examples   # writes both docs/dashboard.svg and docs/shapes.svg
+npm run example       # rebuilds and writes docs/dashboard.svg
+npm run examples      # writes dashboard.svg and shapes.svg
+npm run examples:art  # writes the five art studies to docs/
 ```
 
 The examples run TypeScript directly with Node’s type stripping, so they need
