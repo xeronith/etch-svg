@@ -66,6 +66,23 @@ test("rounds numbers to the configured precision", () => {
   assert.equal(svg.match(/0\.300000/g), null);
 });
 
+test("applies precision to points and dash arrays", () => {
+  const canvas = new Canvas({ width: 10, height: 10, precision: 1 });
+  canvas.polygon(
+    [
+      { x: 1 / 3, y: 2 / 3 },
+      { x: 10 / 3, y: 20 / 3 },
+    ],
+    { stroke: "#000", strokeDasharray: [1 / 3, 2 / 3] },
+  );
+  canvas.polyline([{ x: 1 / 3, y: 2 / 3 }], { stroke: "#000" });
+
+  const svg = canvas.toSVG();
+  assert.ok(svg.includes('points="0.3 0.7 3.3 6.7"'));
+  assert.ok(svg.includes('points="0.3 0.7"'));
+  assert.ok(svg.includes('stroke-dasharray="0.3 0.7"'));
+});
+
 test("pretty output indents children", () => {
   const canvas = root(10, 10);
   canvas.rect(0, 0, 10, 10, { fill: "#000" });
@@ -324,6 +341,79 @@ test("appending a canvas merges defs and children", () => {
   assert.equal((svg.match(/<defs>/g) ?? []).length, 1);
   assert.ok(svg.includes("<circle"));
   assert.throws(() => outer.append(outer), /cannot contain itself/);
+});
+
+test("remaps definition ids and references when appending", () => {
+  const outer = root(20, 20);
+  const outerGradient = outer.linearGradient({
+    stops: [
+      { offset: 0, color: "#000" },
+      { offset: 1, color: "#fff" },
+    ],
+  });
+  outer.rect(0, 0, 20, 20, { fill: outerGradient });
+
+  const inner = root(10, 10);
+  const innerGradient = inner.linearGradient({
+    stops: [
+      { offset: 0, color: "#f00" },
+      { offset: 1, color: "#00f" },
+    ],
+  });
+  const clip = inner.clip((clipCanvas) =>
+    clipCanvas.rect(0, 0, 10, 10, { fill: innerGradient }),
+  );
+  inner.group({ clipPath: clip }, (group) => group.circle(5, 5, 4, { fill: innerGradient }));
+
+  outer.append(inner);
+
+  const svg = outer.toSVG();
+  const gradients = [...svg.matchAll(/<linearGradient id="([^"]+)"/g)].map((match) => match[1]);
+  const ids = new Set([...svg.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]));
+
+  assert.deepEqual(gradients, ["etch-grad-1", "etch-grad-2"]);
+  assert.equal(new Set(gradients).size, gradients.length);
+
+  for (const [, reference] of svg.matchAll(/url\(#([^)]+)\)/g)) {
+    assert.ok(ids.has(reference), `missing definition for ${reference}`);
+  }
+});
+
+test("assigns unique ids when appending the same canvas twice", () => {
+  const fragment = root(10, 10);
+  const gradient = fragment.linearGradient({
+    stops: [
+      { offset: 0, color: "#000" },
+      { offset: 1, color: "#fff" },
+    ],
+  });
+  fragment.rect(0, 0, 10, 10, { fill: gradient });
+
+  const outer = root(20, 20);
+  outer.append(fragment, fragment);
+
+  const svg = outer.toSVG();
+  const gradients = [...svg.matchAll(/<linearGradient id="([^"]+)"/g)].map((match) => match[1]);
+  const references = [...svg.matchAll(/url\(#([^)]+)\)/g)].map((match) => match[1]);
+
+  assert.deepEqual(gradients, ["etch-grad-1", "etch-grad-2"]);
+  assert.deepEqual(references, ["etch-grad-1", "etch-grad-2"]);
+});
+
+test("keeps non-colliding custom ids when appending", () => {
+  const fragment = root(10, 10);
+  fragment.linearGradient({
+    id: "brand",
+    stops: [
+      { offset: 0, color: "#000" },
+      { offset: 1, color: "#fff" },
+    ],
+  });
+
+  const outer = root(20, 20);
+  outer.append(fragment);
+
+  assert.ok(outer.toSVG().includes('<linearGradient id="brand"'));
 });
 
 test("elements can be composed directly", () => {

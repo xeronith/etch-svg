@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- `precision` now applies to polygon/polyline points and stroke dash arrays.
+- Appending a canvas now remaps gradient and clip ids that would collide, and
+  rewrites their references in the merged drawing.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added

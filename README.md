@@ -603,7 +603,8 @@ Release and GitHub Packages mirror are still created.
 - **`save()` and `saveGIF()` are Node-only.** Use `toBlob()`/`toDataURL()` in
   the browser, and `toGIF()` for animation bytes.
 - **`append()` keeps absolute coordinates.** Appended fragments are not
-  repositioned or scaled.
+  repositioned or scaled. Gradient and clip ids are remapped when appending
+  would otherwise collide, and their references are rewritten.
 - **GIFs are paletted.** `encodeGIF()` builds one shared 256-colour palette per
   file, and transparency is binary; smooth alpha and very fine gradients will
   band.

@@ -62,7 +62,7 @@ function pair(
   return [value[0], value[1]];
 }
 
-function strokeAttrs(style: Style, fallback: string, method: string): Attrs {
+function strokeAttrs(style: Style, fallback: string, method: string, precision: number): Attrs {
   const attrs: Attrs = {
     stroke: style.stroke ?? fallback,
   };
@@ -76,7 +76,7 @@ function strokeAttrs(style: Style, fallback: string, method: string): Attrs {
     attrs["stroke-opacity"] = style.strokeOpacity;
   }
   if (style.strokeDasharray !== undefined) {
-    attrs["stroke-dasharray"] = dashArray(style.strokeDasharray, 3);
+    attrs["stroke-dasharray"] = dashArray(style.strokeDasharray, precision);
   }
   if (style.strokeLinecap !== undefined) attrs["stroke-linecap"] = style.strokeLinecap;
   if (style.strokeLinejoin !== undefined) attrs["stroke-linejoin"] = style.strokeLinejoin;
@@ -88,7 +88,7 @@ function strokeAttrs(style: Style, fallback: string, method: string): Attrs {
   return attrs;
 }
 
-function paintAttrs(style: Style, defaults: PaintDefaults, method: string): Attrs {
+function paintAttrs(style: Style, defaults: PaintDefaults, method: string, precision: number): Attrs {
   const attrs: Attrs = {
     fill: style.fill ?? defaults.fill ?? "none",
   };
@@ -99,7 +99,7 @@ function paintAttrs(style: Style, defaults: PaintDefaults, method: string): Attr
   }
 
   if (style.stroke !== undefined || defaults.stroke !== undefined) {
-    Object.assign(attrs, strokeAttrs(style, defaults.stroke ?? "none", method));
+    Object.assign(attrs, strokeAttrs(style, defaults.stroke ?? "none", method, precision));
   } else if (style.opacity !== undefined) {
     assertFinite(style.opacity, "opacity", method);
     attrs.opacity = style.opacity;
@@ -108,7 +108,7 @@ function paintAttrs(style: Style, defaults: PaintDefaults, method: string): Attr
   return attrs;
 }
 
-function textAttrs(style: TextStyle, theme: Theme, method: string): Attrs {
+function textAttrs(style: TextStyle, theme: Theme, method: string, precision: number): Attrs {
   const fontSize = style.fontSize ?? 12;
   assertPositive(fontSize, "fontSize", method);
 
@@ -143,7 +143,7 @@ function textAttrs(style: TextStyle, theme: Theme, method: string): Attrs {
   if (anchor !== undefined) attrs["text-anchor"] = anchor;
 
   if (style.stroke !== undefined) {
-    Object.assign(attrs, strokeAttrs(style, style.stroke, method));
+    Object.assign(attrs, strokeAttrs(style, style.stroke, method, precision));
   }
   if (style.opacity !== undefined) {
     assertFinite(style.opacity, "opacity", method);
@@ -153,14 +153,18 @@ function textAttrs(style: TextStyle, theme: Theme, method: string): Attrs {
   return attrs;
 }
 
-function pointsToString(points: readonly Point[] | string, method: string): string {
+function pointsToString(
+  points: readonly Point[] | string,
+  method: string,
+  precision: number,
+): string {
   if (typeof points === "string") return points;
 
   return points
     .map((point) => {
       assertFinite(point.x, "point.x", method);
       assertFinite(point.y, "point.y", method);
-      return `${formatNumber(point.x)} ${formatNumber(point.y)}`;
+      return `${formatNumber(point.x, precision)} ${formatNumber(point.y, precision)}`;
     })
     .join(" ");
 }
@@ -181,6 +185,87 @@ function gradientStop(stop: GradientStop, method: string): Element {
   }
 
   return el("stop", attrs);
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function collectIds(nodes: readonly SvgNode[], ids: Set<string>): void {
+  for (const node of nodes) {
+    if (typeof node === "string" || "raw" in node) continue;
+    const id = node.attrs.id;
+    if (typeof id === "string") ids.add(id);
+    collectIds(node.children, ids);
+  }
+}
+
+function collectDefinitionKinds(nodes: readonly SvgNode[], kinds: Map<string, string>): void {
+  for (const node of nodes) {
+    if (typeof node === "string" || "raw" in node) continue;
+    const id = node.attrs.id;
+    if (typeof id === "string" && !kinds.has(id)) {
+      const kind = node.tag === "clipPath" ? "clip" : node.tag.endsWith("Gradient") ? "grad" : "def";
+      kinds.set(id, kind);
+    }
+    collectDefinitionKinds(node.children, kinds);
+  }
+}
+
+/** Rewrite `url(#id)` paint references using an id mapping. */
+function rewriteReferences(value: string, ids: ReadonlyMap<string, string>): string {
+  return value.replace(/url\(#([^)]+)\)/g, (match, id: string) => {
+    const renamed = ids.get(id);
+    return renamed === undefined ? match : `url(#${renamed})`;
+  });
+}
+
+/**
+ * Clone a node while applying an id mapping to its own `id` and to any
+ * references it contains. Raw markup is treated as opaque except for
+ * `url(#…)` and `href="#…"` substitutions.
+ */
+function rewriteNode(node: SvgNode, ids: ReadonlyMap<string, string>): SvgNode {
+  if (typeof node === "string") return node;
+
+  if ("raw" in node) {
+    let markup = node.raw;
+    for (const [from, to] of ids) {
+      markup = markup
+        .split(`url(#${from})`)
+        .join(`url(#${to})`)
+        .split(`href="#${from}"`)
+        .join(`href="#${to}"`);
+    }
+    return markup === node.raw ? node : rawNode(markup);
+  }
+
+  const attrs: Attrs = {};
+  for (const [name, value] of Object.entries(node.attrs)) {
+    if (typeof value !== "string") {
+      attrs[name] = value;
+      continue;
+    }
+    if ((name === "href" || name === "xlink:href") && value.startsWith("#")) {
+      const renamed = ids.get(value.slice(1));
+      attrs[name] = renamed === undefined ? value : `#${renamed}`;
+      continue;
+    }
+    attrs[name] = rewriteReferences(value, ids);
+  }
+
+  const id = attrs.id;
+  if (typeof id === "string") {
+    const renamed = ids.get(id);
+    if (renamed !== undefined) attrs.id = renamed;
+  }
+
+  return {
+    tag: node.tag,
+    attrs,
+    children: node.children.map((child) => rewriteNode(child, ids)),
+    text: node.text,
+  };
 }
 
 /**
@@ -274,7 +359,7 @@ export class Canvas {
       attrs.ry = ry;
     }
 
-    Object.assign(attrs, paintAttrs(style, {}, method));
+    Object.assign(attrs, paintAttrs(style, {}, method, this.precision));
     return this.push(el("rect", attrs));
   }
 
@@ -291,7 +376,7 @@ export class Canvas {
     }
 
     const attrs: Attrs = { x1, y1, x2, y2 };
-    Object.assign(attrs, strokeAttrs(style, this.theme.ink, method));
+    Object.assign(attrs, strokeAttrs(style, this.theme.ink, method, this.precision));
     if (style.strokeWidth === undefined) attrs["stroke-width"] = 1;
     return this.push(el("line", attrs));
   }
@@ -304,7 +389,7 @@ export class Canvas {
     assertNonNegative(r, "r", method);
 
     return this.push(
-      el("circle", { cx, cy, r, ...paintAttrs(style, {}, method) }),
+      el("circle", { cx, cy, r, ...paintAttrs(style, {}, method, this.precision) }),
     );
   }
 
@@ -317,7 +402,7 @@ export class Canvas {
     assertNonNegative(ry, "ry", method);
 
     return this.push(
-      el("ellipse", { cx, cy, rx, ry, ...paintAttrs(style, {}, method) }),
+      el("ellipse", { cx, cy, rx, ry, ...paintAttrs(style, {}, method, this.precision) }),
     );
   }
 
@@ -325,8 +410,8 @@ export class Canvas {
   polygon(points: readonly Point[] | string, style: Style = {}): this {
     return this.push(
       el("polygon", {
-        points: pointsToString(points, "polygon"),
-        ...paintAttrs(style, {}, "polygon"),
+        points: pointsToString(points, "polygon", this.precision),
+        ...paintAttrs(style, {}, "polygon", this.precision),
       }),
     );
   }
@@ -335,8 +420,8 @@ export class Canvas {
   polyline(points: readonly Point[] | string, style: Style = {}): this {
     return this.push(
       el("polyline", {
-        points: pointsToString(points, "polyline"),
-        ...paintAttrs(style, { fill: "none", stroke: this.theme.ink }, "polyline"),
+        points: pointsToString(points, "polyline", this.precision),
+        ...paintAttrs(style, { fill: "none", stroke: this.theme.ink }, "polyline", this.precision),
       }),
     );
   }
@@ -347,7 +432,7 @@ export class Canvas {
     if (data.trim() === "") {
       throw new Error("path: the path data is empty");
     }
-    return this.push(el("path", { d: data, ...paintAttrs(style, { stroke: this.theme.ink }, "path") }));
+    return this.push(el("path", { d: data, ...paintAttrs(style, { stroke: this.theme.ink }, "path", this.precision) }));
   }
 
   /**
@@ -379,7 +464,7 @@ export class Canvas {
 
     if (lines.length === 0) lines = [""];
 
-    const attrs: Attrs = { x, y, ...textAttrs(style, this.theme, method) };
+    const attrs: Attrs = { x, y, ...textAttrs(style, this.theme, method, this.precision) };
 
     if (lines.length === 1) {
       return this.push(el("text", attrs, [], lines[0] ?? ""));
@@ -420,16 +505,33 @@ export class Canvas {
     return this.push(rawNode(markup));
   }
 
-  /** Append an existing element or canvas fragment. */
+  /**
+   * Append an existing element or canvas fragment. Definition ids from a
+   * foreign canvas are remapped when needed so the merged drawing stays
+   * unique, and their references are rewritten accordingly.
+   */
   append(...nodes: Array<Canvas | Element | RawSvg>): this {
     for (const node of nodes) {
       if (node instanceof Canvas) {
         if (node === this) {
           throw new Error("append: a canvas cannot contain itself");
         }
-        this.children.push(...node.children);
-        if (node.context !== this.context && node.context.defs.children.length > 0) {
-          this.ensureDefs().children.push(...node.context.defs.children);
+        if (node.context === this.context) {
+          this.children.push(...node.children);
+          continue;
+        }
+
+        const ids = this.definitionIdMapping(node);
+        this.children.push(
+          ...(ids.size === 0 ? node.children : node.children.map((child) => rewriteNode(child, ids))),
+        );
+
+        if (node.context.defs.children.length > 0) {
+          this.ensureDefs().children.push(
+            ...(ids.size === 0
+              ? node.context.defs.children
+              : node.context.defs.children.map((child) => rewriteNode(child, ids))),
+          );
         }
       } else {
         this.children.push(node);
@@ -708,6 +810,42 @@ export class Canvas {
   private nextId(kind: string): string {
     this.context.ids += 1;
     return `${this.context.idPrefix}-${kind}-${this.context.ids}`;
+  }
+
+  /**
+   * Choose fresh ids for a foreign canvas's definitions. Generated ids that
+   * belong to this canvas's prefix would collide with future ids, and any
+   * id already in use would collide immediately.
+   */
+  private definitionIdMapping(source: Canvas): Map<string, string> {
+    const incoming = new Set<string>();
+    collectIds(source.context.defs.children, incoming);
+    if (incoming.size === 0) return new Map();
+
+    const used = new Set<string>();
+    collectIds(this.context.defs.children, used);
+    collectIds(this.children, used);
+
+    const kinds = new Map<string, string>();
+    collectDefinitionKinds(source.context.defs.children, kinds);
+
+    const generated = new RegExp(`^${escapeRegExp(this.context.idPrefix)}-(?:grad|clip)-\\d+$`);
+    const mapping = new Map<string, string>();
+
+    for (const id of incoming) {
+      if (!used.has(id) && !generated.test(id)) continue;
+      const renamed = this.nextFreeId(kinds.get(id) ?? "def", used);
+      mapping.set(id, renamed);
+      used.add(renamed);
+    }
+
+    return mapping;
+  }
+
+  private nextFreeId(kind: string, used: Set<string>): string {
+    let id = this.nextId(kind);
+    while (used.has(id)) id = this.nextId(kind);
+    return id;
   }
 }
 
